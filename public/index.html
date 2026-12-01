@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lumen</title>
+<meta name="description" content="Lumen: guide a lost cave diver to the surface as a small glowing jellyfish. Ten dives through silt, currents, anglers and decompression stops.">
+<meta name="theme-color" content="#02060a">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Pixelify+Sans:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/style.css">
+
+</head>
+<body>
+<div class="rotate" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="10" height="16" rx="1"/><path d="M3 14a9 9 0 0 0 9 8"/><path d="M3 18v-4h4"/></svg><span>Turn your phone sideways to play. The cave is wide.</span></div>
+<div class="frame" id="frame">
+  <canvas id="c" width="400" height="225" aria-label="Lumen game view: a flooded cave seen from the side"></canvas>
+  <div class="hud" aria-hidden="true">
+    <div class="tl box">
+      <div class="gas"><span class="lbl" id="who">Ines gas</span><b id="o2">64%</b></div>
+      <div class="bar" id="bar"></div>
+      <div class="row">
+        <div><span class="lbl">Depth</span><b id="depth">48m</b></div>
+        <div><span class="lbl">State</span><b id="state">Waiting</b></div>
+      </div>
+    </div>
+    <div class="tr box">
+      <div class="lbl lv" id="lvl">1 · The Cut Line</div>
+      <div class="lbl">Glow</div><div class="cells" id="cells"></div>
+      <div class="pull" id="pullRow" hidden><span class="lbl">Pull</span><b id="pull">Calm</b></div>
+    </div>
+    <div class="sub box off" id="sub"><strong id="subWho">INES</strong><span id="line"></span></div>
+  </div>
+  <button class="pulse" id="pulseBtn" type="button">Pulse</button>
+  <div class="lbtns"><button class="sbtn fs" id="fsBtn" type="button">Full screen</button><button class="sbtn rc" id="rcBtn" type="button">Recenter</button></div>
+  <button class="pz" id="pauseBtn" type="button" aria-label="Pause"><i></i><i></i></button>
+  <div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+    <div class="in box" id="cardIn"></div>
+  </div>
+</div>
+<div class="under"><span>Lumen · 10 dives</span><span id="underHelp">Move to guide · <kbd>Space</kbd> or click to pulse</span></div>
+
+<script src="js/game.js"></script>
+</body>
+</html>
