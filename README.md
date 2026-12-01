@@ -106,9 +106,10 @@ npm run map                            # top-down PNGs of each level in tools/ou
 
 The bot steers along a distance field that keeps to the middle of the tunnel, waits out surges in calm side pockets, and refills at air pockets ahead of it. Without air pockets it finishes level 1 with about 16% gas, levels 2, 4, 7, 8 and 9 with 22–30%; levels 3, 5, 6 and 10 need their air.
 
-## Deploy (Cloudflare Pages)
+## Deploy
 
-It's a static site, so any static host works. With Cloudflare Pages:
+Live at **https://lumen.akpsan.workers.dev**, a Cloudflare Worker connected to this repository with Workers Builds. Every push to `main` runs `npx wrangler deploy`, which uploads `public/` as static assets as configured in `wrangler.jsonc`. There is no build step.
 
-- **Git integration (no tokens needed):** push this repo to GitHub, then in the Cloudflare dashboard go to *Workers & Pages → Create → Pages → Connect to Git*. Pick the repo, set the framework preset to *None*, leave the build command empty and set the build output directory to `public`. Every push to the main branch deploys.
-- **CLI:** `npx wrangler pages deploy public --project-name lumen` (after `npx wrangler login`).
+To deploy by hand instead: `npx wrangler deploy` (after `npx wrangler login`).
+
+It's a plain static site, so any static host also works: point it at the `public/` folder.
