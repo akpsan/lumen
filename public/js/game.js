@@ -254,7 +254,10 @@ const barEl=$('bar');for(let i=0;i<16;i++)barEl.appendChild(document.createEleme
    Every access is wrapped: private windows and blocked storage just mean nothing persists. */
 const SAVE_KEY='lumen.save.v2';
 const NLV=LEVELS.length,LAST=NLV-1,MAXSTARS=NLV*3;
-const DEFAULT_SET={music:.5,sfx:.7,water:.5,vib:true,steer:'tilt',sens:2,bright:.5,dither:true,smooth:false,flash:true};
+// iOS (Safari, and Chrome, which uses Safari's engine there) forgets the motion permission on every
+// page load, so new iPhone/iPad players start on Drag steering; Tilt stays one tap away in Settings.
+const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const DEFAULT_SET={music:.5,sfx:.7,water:.5,vib:true,steer:IS_IOS?'drag':'tilt',sens:2,bright:.5,dither:true,smooth:false,flash:true};
 let save={u:1,b:0,best:{},set:{...DEFAULT_SET}};
 try{const raw=localStorage.getItem(SAVE_KEY);
   if(raw){const s=JSON.parse(raw);save={u:Math.max(1,Math.min(NLV,s.u|0||1)),b:Math.max(0,Math.min(NLV,s.b|0)),best:s.best&&typeof s.best==='object'?s.best:{},set:{...DEFAULT_SET,...(s.set||{})}};const o=s.set||{};if(o.sfx==null&&typeof o.vol==='number')save.set.sfx=o.vol;if(o.water==null&&o.amb===false)save.set.water=0;delete save.set.vol;delete save.set.amb}
@@ -334,7 +337,7 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 const STAR_PX=['....#....','...###...','#########','.#######.','..#####..','..##.##..','.##...##.','.#.....#.'];
 const STAR_SVG=(()=>{let p='';STAR_PX.forEach((r,y)=>[...r].forEach((ch,x)=>{if(ch==='#')p+=`M${x} ${y}h1v1h-1z`}));return `<svg viewBox="0 0 9 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="${p}"/></svg>`})();
 function starsEl(n,big){const w=el('span','stars'+(big?' big':''));w.setAttribute('role','img');w.setAttribute('aria-label',`${n} of 3 stars`);for(let i=0;i<3;i++){const s=el('span','star'+(i<n?' on':''));s.innerHTML=STAR_SVG;w.appendChild(s)}return w}
-function uiGesture(){audioInit();enableTilt()}
+function uiGesture(){audioInit()}
 function showCard({kick='',title,small=false,text='',tips=null,body=null,buttons=[],menu=false,wide=false,back=null}){
   cardIn.innerHTML='';
   const head=el('div','menu-head');
@@ -379,7 +382,7 @@ function intro(i){buildLevel(i);reset();G.mode='intro';rumble(0);
   if(best){body.append(el('br'),el('span','',`Your best: ${best.s} star${best.s>1?'s':''}, ${fmtTime(best.t)}, ${best.g}% gas`))}
   showCard({kick:`Level ${i+1} of ${NLV} · ${LV.depth[1]} m`,title:LV.name,small:true,text:LV.text,tips:LV.tips,body,buttons:[{label:'Dive',fn:play},{label:'Levels',fn:levelSelect}],back:levelSelect});
 }
-function play(){reset();G.mode='play';G.paused=false;G.t=0;hideCard();tilt.zero=null;setTimeout(recenter,350);setTimeout(()=>G.mode==='play'&&say('hi'),600)}
+function play(){if(useTilt())enableTilt();reset();G.mode='play';G.paused=false;G.t=0;hideCard();tilt.zero=null;setTimeout(recenter,350);setTimeout(()=>G.mode==='play'&&say('hi'),600)}
 function pause(){if(G.mode!=='play'||G.paused)return;G.paused=true;rumble(0);
   const t=Math.round(G.t);
   showCard({kick:`${LVI+1} · ${LV.name}`,title:'Paused',small:true,text:`${LV.who} has ${Math.round(G.o2)}% gas left. ${fmtTime(t)} into the dive.`,
@@ -415,7 +418,7 @@ function settings(back,tab=setTab){
   }else{
     if(TOUCH){
       row('Vibration',seg([[true,'On'],[false,'Off']],()=>save.set.vib,v=>save.set.vib=v));
-      if(HAS_TILT)row('Steering',seg([['tilt','Tilt'],['drag','Drag']],()=>save.set.steer,v=>save.set.steer=v));
+      if(HAS_TILT)row('Steering',seg([['tilt','Tilt'],['drag','Drag']],()=>save.set.steer,v=>{save.set.steer=v;if(v==='tilt'){tilt.asked=false;enableTilt()}}));
       if(HAS_TILT)row('Tilt sensitivity',seg([[1,'Low'],[2,'Medium'],[3,'High']],()=>save.set.sens,v=>save.set.sens=v));
     }
     let armed=false;const rs=el('div','seg'),rb=el('button','danger','Reset progress');rb.type='button';rb.setAttribute('aria-pressed','false');
@@ -526,9 +529,14 @@ function onOrient(e){if(e.beta==null||e.gamma==null)return;
   if(!tilt.zero)tilt.zero={...tilt.raw};
   if(!tilt.on){tilt.on=true;applySettings()}}
 function applySettings(){const b=save.set.bright,k=b<.5?.45+b*1.1:1+(b-.5)*4.4;AMBIENT=`rgb(${Math.round(14*k)},${Math.round(20*k)},${Math.round(26*k)})`;C.style.imageRendering=save.set.smooth?'auto':'';TILT_FULL=[28,20,13][(save.set.sens|0)-1]||20;document.documentElement.classList.toggle('tilt-on',tilt.on&&useTilt());if(G&&tilt.on&&useTilt())G.ptr=null;applyAudio()}
+// Asks at most once per page load, and only from a tap on Dive (with Tilt selected) or on Tilt in Settings.
+// If the answer is no and no sensor data arrives, switch to Drag and remember it, so we stop asking.
+let tiltListening=false;
 function enableTilt(){if(!HAS_TILT||tilt.asked)return;tilt.asked=true;const DOE=window.DeviceOrientationEvent;
-  addEventListener('deviceorientation',onOrient);   // no events arrive until permission is granted, so this is safe either way
-  if(typeof DOE.requestPermission==='function')DOE.requestPermission().catch(()=>{})}
+  if(!tiltListening){tiltListening=true;addEventListener('deviceorientation',onOrient)}   // no events arrive until permission is granted
+  if(typeof DOE.requestPermission!=='function')return;
+  const giveUp=()=>setTimeout(()=>{if(tilt.on)return;save.set.steer='drag';persist();applySettings()},1500);
+  DOE.requestPermission().then(r=>{if(r!=='granted')giveUp()}).catch(giveUp)}
 function recenter(){if(tilt.raw)tilt.zero={...tilt.raw}}
 function tiltOffset(){if(!tilt.raw||!tilt.zero)return null;
   const dx=wrap180(tilt.raw.x-tilt.zero.x),dy=wrap180(tilt.raw.y-tilt.zero.y),m=Math.hypot(dx,dy);
@@ -565,6 +573,19 @@ const PERIOD=12;
 function surgePhase(t){return (t+3)%PERIOD}
 function surgeF(p){if(p<7.4)return .12;if(p<8.4)return .12+(p-7.4)*.88;if(p<11.2)return 1;return 1-(p-11.2)/.8*.88}
 const activeStop=()=>stops.find(s=>!s.done);
+// Steering indicator: an arrowhead on a faint ring around Lumen, pointing where it's being steered.
+// It turns smoothly, shows more the harder you steer, and fades once the direction has held steady.
+const IND={ang:0,anchor:0,steady:0,alpha:0,shown:false};
+function steerIndicator(dx,dy,dt){
+  if(G.mode!=='play'){IND.alpha=0;IND.shown=false;return}
+  const m=Math.hypot(dx,dy),strength=Math.min(1,Math.max(0,(m-6)/40));
+  if(strength<=0){IND.steady=0;IND.shown=false;IND.alpha+=(0-IND.alpha)*.2;return}
+  const a=Math.atan2(dy,dx);
+  if(!IND.shown){IND.ang=a;IND.anchor=a;IND.steady=0;IND.shown=true}
+  IND.ang=angLerp(IND.ang,a,.18);
+  if(Math.abs(((a-IND.anchor+Math.PI*3)%(Math.PI*2))-Math.PI)>.26){IND.anchor=a;IND.steady=0}else IND.steady+=dt;
+  const fade=IND.steady<.6?1:Math.max(0,1-(IND.steady-.6)/.6);
+  const target=(.4+.6*strength)*fade;IND.alpha+=(target-IND.alpha)*(target>IND.alpha?.3:.12)}  // appear quickly, fade gently
 
 /* ---------- update ---------- */
 function update(dt){
@@ -575,6 +596,7 @@ function update(dt){
   else if(tilt.on&&useTilt()){const o=tiltOffset();if(o&&(o.x||o.y)){tx=L.x+o.x;ty=L.y+o.y;G.ptr={x:tx-G.cam.x,y:ty-G.cam.y}}else{tx=L.x;ty=L.y;G.ptr=null}}
   else if(G.ptr){tx=G.cam.x+G.ptr.x;ty=G.cam.y+G.ptr.y}else{tx=D.x+46;ty=D.y-20}
   L.vx+=(tx-L.x)*.010;L.vy+=(ty-L.y)*.010;
+  steerIndicator(tx-L.x,ty-L.y,dt);
   const lf=flowAt(L.x,L.y);L.vx+=lf[0]*.07;L.vy+=lf[1]*.07;
   L.vx*=.88;L.vy*=.88;const sp=Math.hypot(L.vx,L.vy);if(sp>3.2){L.vx*=3.2/sp;L.vy*=3.2/sp}
   L.x+=L.vx;L.y+=L.vy;collide(L,4);L.flare*=.965;L.squash+=(Math.min(sp/3,1)-L.squash)*.1;
@@ -749,7 +771,15 @@ function render(){
   ctx.restore();
   const vg=ctx.createRadialGradient(VW/2,VH/2,VH*.45,VW/2,VH/2,VW*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,4,8,.7)');ctx.fillStyle=vg;ctx.fillRect(0,0,VW,VH);
   if(G.flash>0&&save.set.flash){ctx.fillStyle=`rgba(255,74,58,${G.flash*.45})`;ctx.fillRect(0,0,VW,VH)}
-  if(G.ptr&&G.mode==='play'){const x=Math.round(G.ptr.x),y=Math.round(G.ptr.y);if(TOUCH){ctx.strokeStyle=dragId!==null||(tilt.on&&useTilt())?'rgba(255,199,106,.75)':'rgba(198,255,240,.35)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x+.5,y+.5,5,0,7);ctx.stroke()}ctx.fillStyle='rgba(198,255,240,.5)';ctx.fillRect(x-3,y,2,1);ctx.fillRect(x+2,y,2,1);ctx.fillRect(x,y-3,1,2);ctx.fillRect(x,y+2,1,2)}
+  if(G.mode==='play'){
+    // drag mode: a faint dot where Lumen is heading (your finger is elsewhere on the screen)
+    if(TOUCH&&G.ptr&&!(tilt.on&&useTilt())){ctx.fillStyle=`rgba(198,255,240,${dragId!==null?.55:.3})`;ctx.fillRect(Math.round(G.ptr.x)-1,Math.round(G.ptr.y)-1,2,2)}
+    // ring around Lumen, with the arrowhead on it
+    const ox=lxp+.5,oy=lyp+1.5,R=9;
+    ctx.strokeStyle=`rgba(198,255,240,${.12+.2*IND.alpha})`;ctx.lineWidth=1;ctx.beginPath();ctx.arc(ox,oy,R,0,7);ctx.stroke();
+    if(IND.alpha>.02){const c=Math.cos(IND.ang),s2=Math.sin(IND.ang);ctx.fillStyle=`rgba(198,255,240,${Math.min(1,IND.alpha)})`;ctx.beginPath();
+      ctx.moveTo(ox+c*(R+3.5),oy+s2*(R+3.5));ctx.lineTo(ox+c*(R-.5)-s2*2.8,oy+s2*(R-.5)+c*2.8);ctx.lineTo(ox+c*(R-.5)+s2*2.8,oy+s2*(R-.5)-c*2.8);ctx.closePath();ctx.fill()}
+  }
   if(save.set.dither)quantize();
 }
 
@@ -776,6 +806,6 @@ let last=performance.now(),acc=0;
 const api={freeze:false};
 function loop(n){requestAnimationFrame(loop);acc+=Math.min(.1,(n-last)/1000);last=n;let steps=0;try{if(!api.freeze&&!G.paused)while(acc>=1/60&&steps<4){update(1/60);acc-=1/60;steps++}else acc=0;render();hud()}catch(e){console.error(e)}}
 for(let i=0;i<60;i++)update(1/60);render();hud();requestAnimationFrame(loop);
-Object.defineProperties(api,Object.getOwnPropertyDescriptors({get G(){return G},get LV(){return LV},get W(){return W},get H(){return H},update,render,intro,play,pause,resume,mainMenu,levelSelect,get save(){return save},get audio(){return A.c?A.c.state:'none'},get audioDbg(){if(!A.c)return null;return{chords:A.chordI,t:+A.c.currentTime.toFixed(1)}},probe(){if(!A.c)return null;const an=A.c.createAnalyser();an.fftSize=2048;A.out.connect(an);return()=>{const d=new Float32Array(an.fftSize);an.getFloatTimeDomainData(d);let pk=0,ss=0;for(const v of d){pk=Math.max(pk,Math.abs(v));ss+=v*v}return{peak:+pk.toFixed(3),rms:+Math.sqrt(ss/d.length).toFixed(4)}}},solid,isSolid,get grid(){return grid},get GW(){return GW},get GH(){return GH},get stops(){return stops},get flowX(){return flowX},get flowY(){return flowY},get lures(){return lures},pulse}));
+Object.defineProperties(api,Object.getOwnPropertyDescriptors({get G(){return G},get LV(){return LV},get W(){return W},get H(){return H},update,render,intro,play,pause,resume,mainMenu,levelSelect,get save(){return save},get audio(){return A.c?A.c.state:'none'},get ind(){return IND},get audioDbg(){if(!A.c)return null;return{chords:A.chordI,t:+A.c.currentTime.toFixed(1)}},probe(){if(!A.c)return null;const an=A.c.createAnalyser();an.fftSize=2048;A.out.connect(an);return()=>{const d=new Float32Array(an.fftSize);an.getFloatTimeDomainData(d);let pk=0,ss=0;for(const v of d){pk=Math.max(pk,Math.abs(v));ss+=v*v}return{peak:+pk.toFixed(3),rms:+Math.sqrt(ss/d.length).toFixed(4)}}},solid,isSolid,get grid(){return grid},get GW(){return GW},get GH(){return GH},get stops(){return stops},get flowX(){return flowX},get flowY(){return flowY},get lures(){return lures},pulse}));
 window.__lumen=api;
 })();

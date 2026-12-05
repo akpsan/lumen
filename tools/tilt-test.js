@@ -4,6 +4,8 @@ const {chromium,devices}=require('playwright');const path=require('path'),url=re
 const d={...devices['iPhone 13']};d.viewport={width:844,height:390};
 const c=await b.newContext(d);const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));
 await p.goto(url.pathToFileURL(path.resolve(__dirname,'../public/index.html')).href);await p.waitForTimeout(500);
+// play as someone who picked Tilt in Settings (new iPhone players start on Drag)
+await p.evaluate(()=>{const s=window.__lumen.save;s.set.steer='tilt';localStorage.setItem('lumen.save.v2',JSON.stringify(s))});await p.reload();await p.waitForTimeout(400);
 console.log('canvas',await p.evaluate(()=>[document.getElementById('c').width,document.getElementById('c').height].join('x')));
 await p.tap('#startBtn');await p.waitForTimeout(150);
 console.log('tip:',await p.evaluate(()=>document.querySelector('#cardIn ul li').textContent));
