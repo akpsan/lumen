@@ -5,7 +5,7 @@
   "description": "Guide lost cave divers to the surface as a small glowing jellyfish. A ten-level browser game.",
   "scripts": {
     "start": "python3 -m http.server 8080 -d public",
-    "test": "node tools/menu-flow-test.js && node tools/phone-screens.js && node tools/refresh-rate-test.js && node tools/touch-test.js && node tools/tilt-test.js && node tools/playtest.js 0,1,2,3,4,5,6,7,8,9 surge,air",
+    "test": "node tools/layout-test.js && node tools/menu-flow-test.js && node tools/phone-screens.js && node tools/refresh-rate-test.js && node tools/touch-test.js && node tools/tilt-test.js && node tools/playtest.js 0,1,2,3,4,5,6,7,8,9 surge,air",
     "playtest": "node tools/playtest.js",
     "map": "node tools/map.js 0,1,2,3,4"
   },

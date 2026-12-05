@@ -4,7 +4,7 @@ for(const land of [true,false]){
 const d={...devices['iPhone 13']};if(land)d.viewport={width:844,height:390};
 const c=await b.newContext(d);const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));
 await p.goto(require('url').pathToFileURL(require('path').resolve(__dirname,'../public/index.html')).href);await p.waitForTimeout(500);
-const fit=await p.evaluate(()=>{const r=document.getElementById('frame').getBoundingClientRect();return{frame:[Math.round(r.width),Math.round(r.height)],vh:innerHeight,vw:innerWidth,scroll:document.documentElement.scrollHeight>innerHeight+1,rotate:getComputedStyle(document.querySelector('.rotate')).display}});
+const fit=await p.evaluate(()=>{const r=document.getElementById('frame').getBoundingClientRect();return{frame:[Math.round(r.width),Math.round(r.height)],vh:innerHeight,vw:innerWidth,scroll:document.documentElement.scrollHeight>innerHeight+1,turned:document.documentElement.classList.contains('rot')}});
 console.log(land?'LANDSCAPE':'PORTRAIT',JSON.stringify(fit));
 if(!land){await p.screenshot({path:require('path').resolve(__dirname,'out/m_port_title.png')});await c.close();continue}
 await p.tap('#startBtn');await p.waitForTimeout(200);

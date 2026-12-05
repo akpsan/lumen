@@ -18,7 +18,7 @@ npm start          # python3 -m http.server 8080, then open http://localhost:808
 | Pulse (costs 2 glow) | Click or Space | Quick tap anywhere, a second-finger tap, or the Pulse button |
 | Pause | Esc, P or the button at the top | The button at the top. Switching apps pauses too |
 
-Phones and tablets see a slightly zoomed-in view (320×180 game pixels instead of 400×225).
+The game fills the whole screen at any shape: it draws a low-res picture 225 px tall (180 on phones and tablets, so everything is bigger there) and widens or narrows the view of the cave to match the screen, between 5:4 and 12:5; beyond that you get thin black bars. On a phone or tablet held upright, the game turns itself a quarter turn so it is always landscape, whatever the rotation lock says.
 
 ## Game structure
 

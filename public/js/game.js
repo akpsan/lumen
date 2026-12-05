@@ -1,9 +1,16 @@
 (()=>{
-// Phones and tablets see a slightly smaller slice of the cave (320x180), so everything is 25% bigger.
+// The game draws a low-res picture VH pixels tall; its width VW follows the screen's shape so the
+// cave fills the whole screen. Phones and tablets get VH=180 instead of 225, so everything is 25% bigger.
 const ZOOMED=matchMedia('(pointer:coarse)').matches;
-const VW=ZOOMED?320:400,VH=ZOOMED?180:225,CELL=4;
+const VH=ZOOMED?180:225,CELL=4,VW_MIN=Math.round(VH*1.25),VW_MAX=Math.round(VH*2.4);let VW=Math.round(VH*16/9);
 const C=document.getElementById('c');C.width=VW;C.height=VH;const ctx=C.getContext('2d',{willReadFrequently:true});
 const LC=document.createElement('canvas');LC.width=VW;LC.height=VH;const lx=LC.getContext('2d');
+// Upright phones and tablets get the whole frame turned 90 degrees (class "rot"), so the game is always landscape.
+function fit(){const R=document.documentElement,rot=ZOOMED&&innerHeight>innerWidth;R.classList.toggle('rot',rot);
+  R.style.setProperty('--vw',innerWidth+'px');R.style.setProperty('--vh',innerHeight+'px');
+  const fw=rot?innerHeight:innerWidth,fh=rot?innerWidth:innerHeight,nw=Math.max(VW_MIN,Math.min(VW_MAX,Math.round(VH*fw/fh/2)*2));
+  if(nw!==VW){VW=nw;C.width=VW;LC.width=VW}return rot}
+fit();
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 
 /* ---------- palette + dither ---------- */
@@ -200,7 +207,7 @@ function buildLevel(i){
       for(let py=0;py<CELL;py++)for(let px=0;px<CELL;px++){let c=dd===1?E2:dd===2?E3:dd===3?E4:E5;if(topEdge)c=sandy?(py===0?(rnd()<.5?S1:S2):py<3?S2:S3):(py===0?T:py===1?E1:E2);if(rnd()<.06)c=dd<=2?E4:SP;const o=((cy*CELL+py)*W+cx*CELL+px)*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255}}
     r.putImageData(im,0,0);
   }
-  const BW=Math.ceil(W*.5+VW+40),BH=Math.ceil(H*.5+VH+80);
+  const BW=Math.ceil(W*.5+VW_MAX+40),BH=Math.ceil(H*.5+VH+80);
   bgC=document.createElement('canvas');bgC.width=BW;bgC.height=BH;{
     const b=bgC.getContext('2d'),g=b.createLinearGradient(0,0,300,BH);g.addColorStop(0,'#17566a');g.addColorStop(1,'#0b2633');b.fillStyle=g;b.fillRect(0,0,BW,BH);
     const n=BW*BH/9600|0;
@@ -476,9 +483,11 @@ function buzz(p){try{TOUCH&&save.set.vib&&navigator.vibrate&&navigator.vibrate(p
 const HAS_TILT=TOUCH&&'DeviceOrientationEvent' in window;
 const useTilt=()=>HAS_TILT&&save.set.steer==='tilt';
 function touchTip(k,v){if(!TOUCH)return[k,v];if(k==='Move')return useTilt()?['Tilt','Tilt the phone to steer Lumen. However you hold it when you tap Dive counts as level; Recenter resets it.']:['Drag','Drag anywhere, like a trackpad. Lumen swims to the marker.'];if(k==='Click / Space')return['Tap','Pulse: a quick tap anywhere, or the Pulse button. Costs 2 glow.'];return[k,v]}
-if(TOUCH)$('underHelp').textContent=useTilt()?'Tilt to guide · tap to pulse':'Drag anywhere to guide · tap to pulse';
 const touches=new Map();let dragId=null;
-function toScreen(e){const r=C.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*VW,y:(e.clientY-r.top)/r.height*VH}}
+// pointer -> game pixels, through the quarter turn (portrait) and any letterbox bars
+function toScreen(e){const r=frame.getBoundingClientRect(),rot=root.classList.contains('rot'),fw=frame.clientWidth,fh=frame.clientHeight;
+  const u=rot?e.clientY-r.top:e.clientX-r.left,v=rot?r.right-e.clientX:e.clientY-r.top,sc=Math.min(fw/VW,fh/VH);
+  return{x:(u-(fw-VW*sc)/2)/sc,y:(v-(fh-VH*sc)/2)/sc}}
 const ignore=e=>e.target.closest('.card,.pulse,.sbtn,.pz');
 frame.addEventListener('pointermove',e=>{if(ignore(e))return;
   if(e.pointerType!=='touch'){G.ptr=toScreen(e);return}
@@ -508,7 +517,8 @@ $('pulseBtn').addEventListener('click',e=>{e.stopPropagation();if(e.detail===0)p
 const tilt={on:false,asked:false,raw:null,zero:null};let AMBIENT='rgb(14,20,26)';
 const TILT_DEAD=2.5,TILT_REACH=56;let TILT_FULL=20;
 const wrap180=a=>((a+540)%360)-180;
-function screenAngle(){const a=screen.orientation&&typeof screen.orientation.angle==='number'?screen.orientation.angle:(window.orientation||0);return ((a%360)+360)%360}
+function screenAngle(){if(document.documentElement.classList.contains('rot'))return 90; // turned frame reads like landscape
+  const a=screen.orientation&&typeof screen.orientation.angle==='number'?screen.orientation.angle:(window.orientation||0);return ((a%360)+360)%360}
 function onOrient(e){if(e.beta==null||e.gamma==null)return;
   const b=e.beta,g=e.gamma,a=screenAngle();let x,y;
   if(a===90){x=b;y=-g}else if(a===270){x=-b;y=g}else if(a===180){x=-g;y=-b}else{x=g;y=b}
@@ -524,6 +534,9 @@ function tiltOffset(){if(!tilt.raw||!tilt.zero)return null;
   const dx=wrap180(tilt.raw.x-tilt.zero.x),dy=wrap180(tilt.raw.y-tilt.zero.y),m=Math.hypot(dx,dy);
   if(m<TILT_DEAD)return{x:0,y:0};const k=Math.pow(Math.min(1,(m-TILT_DEAD)/(TILT_FULL-TILT_DEAD)),1.4)*TILT_REACH/m;return{x:dx*k,y:dy*k}}
 const rezero=()=>{tilt.raw=null;tilt.zero=null};
+let wasRot=document.documentElement.classList.contains('rot');
+function onResize(){const rot=fit();if(rot!==wasRot){wasRot=rot;rezero()}}
+addEventListener('resize',onResize);if(window.visualViewport)visualViewport.addEventListener('resize',onResize);
 addEventListener('orientationchange',rezero);if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',rezero);
 $('rcBtn').addEventListener('click',e=>{e.stopPropagation();recenter();buzz(8)});
 const root=document.documentElement;
